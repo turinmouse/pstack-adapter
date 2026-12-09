@@ -104,6 +104,7 @@ def build_synthetic_upstream(source_root: Path, dst: Path) -> None:
     (dst / "docs" / "harness" / "antigravity.md").unlink()
     (dst / "agents" / "poteto-agent.md").write_text(CURSOR_POTETO_AGENT, encoding="utf-8")
     (dst / "README.md").write_text(UPSTREAM_README, encoding="utf-8")
+    (dst / ".gitignore").write_text("node_modules/\n.DS_Store\n*.log\n", encoding="utf-8")
 
     comment_sicko = dst / "agents" / "comment-sicko.md"
     comment_sicko.write_text(

@@ -36,6 +36,8 @@ REPO_RESERVED_ENTRIES = frozenset(
     }
 )
 
+UPSTREAM_SKIP_ROOT_ENTRIES = frozenset({".git", ".gitignore"})
+
 ALLOWED_ANTIGRAVITY_MODELS = frozenset({"inherit", "pro", "flash", "flash_lite"})
 
 REQUIRED_EXECUTABLES = frozenset(
@@ -333,11 +335,18 @@ def apply_banner_rules(plugin_root: Path) -> None:
 
 def copy_tree_preserving_modes(src: Path, dst: Path) -> None:
     for dirpath, dirnames, filenames in os.walk(src, followlinks=False):
-        dirnames[:] = [d for d in dirnames if d != ".git"]
         rel_dir = Path(dirpath).relative_to(src)
+        is_root = rel_dir == Path(".")
+        dirnames[:] = [
+            d
+            for d in dirnames
+            if d != ".git" and not (is_root and d in UPSTREAM_SKIP_ROOT_ENTRIES)
+        ]
         target_dir = dst / rel_dir
         target_dir.mkdir(parents=True, exist_ok=True)
         for filename in filenames:
+            if is_root and filename in UPSTREAM_SKIP_ROOT_ENTRIES:
+                continue
             src_file = Path(dirpath) / filename
             dst_file = target_dir / filename
             if src_file.is_symlink():
