@@ -1,4 +1,4 @@
-# pstack-adapter
+# pstack-agy
 
 This repository packages `pstack` from [cursor/plugins](https://github.com/cursor/plugins/tree/main/pstack) for Google Antigravity. The repository root is a ready-to-install Antigravity plugin, so you can clone it directly into your Antigravity plugins directory.
 
@@ -7,7 +7,7 @@ This repository packages `pstack` from [cursor/plugins](https://github.com/curso
 Clone into your global Antigravity plugins directory to load `pstack` in every session:
 
 ```sh
-git clone https://github.com/turinmouse/pstack-adapter ~/.gemini/config/plugins/pstack
+git clone https://github.com/turinmouse/pstack-agy ~/.gemini/config/plugins/pstack
 ```
 
 Update a global install with `git pull`:
@@ -19,12 +19,12 @@ git -C ~/.gemini/config/plugins/pstack pull
 Clone into a single workspace to scope `pstack` to that project:
 
 ```sh
-git clone https://github.com/turinmouse/pstack-adapter .agents/plugins/pstack
+git clone https://github.com/turinmouse/pstack-agy .agents/plugins/pstack
 ```
 
 ## Default rules and configuration
 
-`pstack-adapter` ships with the default `pstack` role rules mapped through [the Antigravity adapter](docs/harness/antigravity.md) and no committed `rules/AGENTS.md` file. Run `/setup-pstack` in Antigravity to write local model and budget overrides to `~/.gemini/config/plugins/pstack/rules/AGENTS.md` or `.agents/rules/pstack-models.md`. Because `.gitignore` ignores `rules/`, local overrides do not block `git pull`.
+`pstack-agy` ships with the default `pstack` role rules mapped through [the Antigravity adapter](docs/harness/antigravity.md) and no committed `rules/AGENTS.md` file. Run `/setup-pstack` in Antigravity to write local model and budget overrides to `~/.gemini/config/plugins/pstack/rules/AGENTS.md` or `.agents/rules/pstack-models.md`. Because `.gitignore` ignores `rules/`, local overrides do not block `git pull`.
 
 Read [the pstack guide](docs/guide/README.md) for the workflows and principles, and read [the Antigravity adapter](docs/harness/antigravity.md) for the Cursor-to-Antigravity mapping.
 
