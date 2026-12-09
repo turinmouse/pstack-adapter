@@ -1,0 +1,36 @@
+name: Verify pstack
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify plugin tree and run unit tests
+        run: |
+          python3 scripts/sync-upstream.py verify
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+
+      - name: Check deterministic sync against pinned upstream commit
+        run: |
+          PINNED_COMMIT=$(python3 -c 'import json; print(json.load(open("upstream.json")).get("commit") or "")')
+          if [ -n "$PINNED_COMMIT" ]; then
+            python3 scripts/sync-upstream.py sync --ref "$PINNED_COMMIT" --check
+          else
+            echo "upstream.json has commit=null; skipping upstream check."
+          fi

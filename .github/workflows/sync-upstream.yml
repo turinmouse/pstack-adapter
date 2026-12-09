@@ -1,0 +1,132 @@
+name: Sync upstream pstack
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Optional upstream commit SHA or branch in cursor/plugins
+        required: false
+        type: string
+      force:
+        description: Run sync even when the upstream commit matches upstream.json
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SYNC_BRANCH: chore/sync-upstream
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Resolve upstream commit
+        id: upstream
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_FORCE: ${{ inputs.force }}
+        run: |
+          if [ -n "$INPUT_REF" ]; then
+            UPSTREAM_SHA=$(gh api "repos/cursor/plugins/commits/${INPUT_REF}" --jq '.sha')
+          else
+            UPSTREAM_SHA=$(gh api "repos/cursor/plugins/commits?path=pstack&per_page=1" --jq '.[0].sha')
+          fi
+
+          if [ -z "$UPSTREAM_SHA" ] || [ "$UPSTREAM_SHA" = "null" ]; then
+            echo "Failed to resolve upstream commit for cursor/plugins pstack." >&2
+            exit 1
+          fi
+
+          CURRENT_SHA=$(python3 -c 'import json; print(json.load(open("upstream.json")).get("commit") or "")')
+          echo "sha=$UPSTREAM_SHA" >> "$GITHUB_OUTPUT"
+          if [ "$UPSTREAM_SHA" = "$CURRENT_SHA" ] && [ "$INPUT_FORCE" != "true" ]; then
+            echo "should_sync=false" >> "$GITHUB_OUTPUT"
+            echo "Upstream pstack commit $UPSTREAM_SHA matches upstream.json; skipping."
+          else
+            echo "should_sync=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sync pstack and run verification
+        if: steps.upstream.outputs.should_sync == 'true'
+        env:
+          UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
+        run: |
+          python3 scripts/sync-upstream.py sync \
+            --ref "$UPSTREAM_SHA" \
+            --report-json /tmp/sync-report.json \
+            --pr-body-md /tmp/pr-body.md
+          python3 scripts/sync-upstream.py verify
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+
+      - name: Create or update sync pull request
+        if: steps.upstream.outputs.should_sync == 'true'
+        env:
+          UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Working tree clean after sync; no PR needed."
+            exit 0
+          fi
+
+          RESERVED_CHANGES=$(git status --porcelain -- .github overlays scripts .gitignore)
+          if [ -n "$RESERVED_CHANGES" ]; then
+            echo "Refusing to commit changes to reserved repository paths:" >&2
+            echo "$RESERVED_CHANGES" >&2
+            exit 1
+          fi
+
+          VERSION=$(python3 -c 'import json; print(json.load(open("plugin.json"))["version"])')
+          SHORT_SHA="${UPSTREAM_SHA:0:12}"
+          PR_TITLE="chore(pstack): sync upstream cursor/plugins (${VERSION})"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$SYNC_BRANCH"
+          git add -A
+          git commit -m "chore(pstack): sync upstream to ${SHORT_SHA} (${VERSION})"
+
+          REMOTE_SHA=$(git ls-remote --heads origin "$SYNC_BRANCH" | awk '{print $1}')
+          if [ -n "$REMOTE_SHA" ]; then
+            git push --force-with-lease="refs/heads/${SYNC_BRANCH}:${REMOTE_SHA}" origin "HEAD:${SYNC_BRANCH}"
+          else
+            git push -u origin "$SYNC_BRANCH"
+          fi
+
+          EXISTING_PR=$(gh pr list --head "$SYNC_BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --title "$PR_TITLE" --body-file /tmp/pr-body.md
+            PR_NUMBER="$EXISTING_PR"
+          else
+            PR_URL=$(gh pr create --base main --head "$SYNC_BRANCH" --title "$PR_TITLE" --body-file /tmp/pr-body.md)
+            PR_NUMBER=$(gh pr view "$PR_URL" --json number --jq '.number')
+          fi
+
+          HAS_DRIFT=$(python3 -c 'import json; r = json.load(open("/tmp/sync-report.json")); print("true" if r.get("drift_items") else "false")')
+          if [ "$HAS_DRIFT" = "true" ]; then
+            gh label create needs-adapter-review \
+              --color D93F0B \
+              --description "Upstream adapter-sensitive files changed" \
+              --force
+            gh pr edit "$PR_NUMBER" --add-label needs-adapter-review
+          else
+            gh pr edit "$PR_NUMBER" --remove-label needs-adapter-review || true
+          fi
