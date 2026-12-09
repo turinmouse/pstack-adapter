@@ -2,20 +2,21 @@
   "repo": "cursor/plugins",
   "branch": "main",
   "subpath": "pstack",
-  "commit": null,
-  "version": "0.15.50",
+  "commit": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb",
+  "version": "0.15.51",
   "managed_entries": [
     "LICENSE",
     "README.md",
     "agents",
     "assets",
+    "automations",
     "docs",
     "plugin.json",
     "skills"
   ],
   "watched_sha256": {
     "docs/harness/claude-code.md": "289a9127a3597d7b3fbbe10c40aea4aea3f15cd5361a75be43806a07b96f634f",
-    "agents/poteto-agent.md": null,
+    "agents/poteto-agent.md": "369065b46c217a5898cb1a400652c3399449252f4d5dbf8937eb8d4922d3cf6b",
     "skills/setup-pstack/SKILL.md": "9347e6a17d41c92fd9d57e689c63d81defbd63df18dbcd5e9858ab03de5994ea"
   }
 }
